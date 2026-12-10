@@ -2,18 +2,35 @@ import pandas as pd
 import unicodedata
 
 
+# Deja los nombres en el mismo formato
 def estandarizar_nombre(nombre):
 
     if pd.isna(nombre):
         return pd.NA
 
-    nombre = " ".join(str(nombre).split())
-
-    nombre = nombre.title()
-
-    return nombre
+    return " ".join(str(nombre).split()).title()
 
 
+# Deja todas las fechas en el mismo formato
+def formatear_fecha(fecha):
+    if pd.isna(fecha) or str(fecha).strip() == "":
+        return "No disponible"
+
+    fecha = pd.to_datetime(fecha, errors="coerce")
+
+    if pd.isna(fecha):
+        return "No disponible"
+
+    meses = [
+        "enero", "febrero", "marzo", "abril",
+        "mayo", "junio", "julio", "agosto",
+        "septiembre", "octubre", "noviembre", "diciembre"
+    ]
+
+    return f"{fecha.day} de {meses[fecha.month - 1]} de {fecha.year}"
+
+
+# Normaliza los nombres para compararlos 
 def clave_nombre(nombre):
 
     if pd.isna(nombre):
@@ -31,6 +48,7 @@ def clave_nombre(nombre):
     return " ".join(nombre.casefold().split())
 
 
+# Limpia y unifica los datos de las reuniones
 def limpiar_datos(df):
     df = df.copy()
 
@@ -40,7 +58,7 @@ def limpiar_datos(df):
             if isinstance(valor, str) else valor
         )
 
-    equivalencias = {
+    equivalencias_cierre = {
         "1": 1,
         "1.0": 1,
         "sí": 1,
@@ -55,7 +73,7 @@ def limpiar_datos(df):
         .astype("string")
         .str.strip()
         .str.lower()
-        .map(equivalencias)
+        .map(equivalencias_cierre)
         .astype("Int64")
     )
 
@@ -67,17 +85,17 @@ def limpiar_datos(df):
 
     nombres = df[columna].dropna().unique()
 
-    equivalencias = {}
+    equivalencias_nombres = {}
 
     for nombre in nombres:
         clave = clave_nombre(nombre)
 
-        if clave not in equivalencias:
-            equivalencias[clave] = nombre
+        if clave not in equivalencias_nombres:
+            equivalencias_nombres[clave] = nombre
 
     df[columna] = df[columna].apply(
         lambda nombre: (
-            equivalencias[clave_nombre(nombre)]
+            equivalencias_nombres[clave_nombre(nombre)]
             if pd.notna(nombre)
             else pd.NA
         )

@@ -2,97 +2,11 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-
-from limpieza_datos import limpiar_datos
-
-
-COLORES = {
-    "azul": "#739FBD",
-    "verde": "#A8C5BA",
-    "coral": "#E2B49D",
-    "lavanda": "#B7A7CD",
-    "gris": "#A9B9C7",
-    "azul_claro": "#C7DCE8",
-    "texto": "#263746",
-    "fondo": "#F7F9FB"
-}
-
-PALETA = [
-    COLORES["azul"],
-    COLORES["verde"],
-    COLORES["coral"],
-    COLORES["lavanda"],
-    COLORES["gris"],
-    COLORES["azul_claro"]
-]
+from procesamiento.limpieza_datos import limpiar_datos
+from interfaz.estilos import COLORES, PALETA, COLORES_OBJECIONES, estilizar_grafico
 
 
-def aplicar_estilos():
-
-    st.markdown(
-        """
-        <style>
-
-        /* Contenedor de indicadores comerciales */
-        div[data-testid="stVerticalBlock"][class*="st-key-indicadores_comerciales"] {
-            background-color: #E8F2F8 !important;
-            border: 1px solid #B5D0E0 !important;
-            border-radius: 12px !important;
-            padding: 20px !important;
-        }
-
-        /* Tarjetas de hallazgos */
-        div[data-testid="stVerticalBlock"][class*="st-key-hallazgo_"] {
-            background-color: #D5E7F2 !important;
-            border: 1px solid #9DBFD4 !important;
-            border-radius: 12px !important;
-        }
-
-        /* Altura de los indicadores */
-        div[data-testid="stMetric"] {
-            min-height: 105px;
-        }
-
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
-
-
-def estilizar_grafico(fig, altura=380):
-
-    fig.update_layout(
-        template="plotly_white",
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(
-            family="Arial",
-            color=COLORES["texto"],
-            size=12
-        ),
-        margin=dict(
-            l=20,
-            r=80,
-            t=30,
-            b=45
-        ),
-        height=altura,
-        showlegend=False
-    )
-
-    fig.update_xaxes(
-        showgrid=False,
-        zeroline=False
-    )
-
-    fig.update_yaxes(
-        showgrid=False,
-        zeroline=False
-    )
-
-    return fig
-
-
+# Calcula las tasas de cierre según una categoría comercial
 def calcular_tasas(datos, columna):
 
     datos_validos = datos[
@@ -135,7 +49,7 @@ def calcular_tasas(datos, columna):
     )
 
 
-
+# Identifica y muestra los principales hallazgos comerciales
 def mostrar_hallazgos(datos):
 
     st.markdown("#### Hallazgos comerciales")
@@ -145,6 +59,7 @@ def mostrar_hallazgos(datos):
         gap="medium"
     )
 
+    # 1. Necesidades más frecuentes
 
     necesidades = (
         datos["necesidad_principal"]
@@ -161,12 +76,12 @@ def mostrar_hallazgos(datos):
 
         with st.container(
             border=True,
-            height=290,
+            height=250,
             key="hallazgo_necesidad"
         ):
 
             st.markdown(
-                "**Necesidad más frecuente**"
+                "**Necesidades más frecuentes**"
             )
 
             if necesidades.empty:
@@ -177,23 +92,38 @@ def mostrar_hallazgos(datos):
 
                 conteos = necesidades.value_counts()
 
-                categoria = conteos.index[0]
-                cantidad = int(conteos.iloc[0])
+                cantidad = int(conteos.max())
+
+                categorias = conteos[
+                    conteos == cantidad
+                ].index.tolist()
 
                 porcentaje = (
                     cantidad / len(datos) * 100
                 )
 
+                nombres = " y ".join(categorias)
+
                 st.metric(
-                    categoria,
+                    nombres,
                     f"{porcentaje:.1f}%"
                 )
 
-                st.caption(
-                    f"Identificada en {cantidad} de "
-                    f"{len(datos)} reuniones."
-                )
+                if len(categorias) == 1:
 
+                    st.caption(
+                        f"Identificada en {cantidad} de "
+                        f"{len(datos)} reuniones."
+                    )
+
+                else:
+
+                    st.caption(
+                        f"Cada necesidad aparece en "
+                        f"{cantidad} de {len(datos)} reuniones."
+                    )
+
+    # 2. Objeción con menor cierre
 
     tasas = calcular_tasas(
         datos,
@@ -204,7 +134,7 @@ def mostrar_hallazgos(datos):
 
         with st.container(
             border=True,
-            height=290,
+            height=250,
             key="hallazgo_objecion"
         ):
 
@@ -249,6 +179,7 @@ def mostrar_hallazgos(datos):
                     f"de {int(peor['reuniones'])} reuniones."
                 )
 
+    # 3. Barrera en ventas no cerradas
 
     no_cerradas = datos[
         datos["Cierre"] == 0
@@ -271,7 +202,7 @@ def mostrar_hallazgos(datos):
 
         with st.container(
             border=True,
-            height=290,
+            height=250,
             key="hallazgo_barrera"
         ):
 
@@ -308,9 +239,8 @@ def mostrar_hallazgos(datos):
     )
 
 
+# Muestra el dashboard con indicadores, filtros y gráficos comerciales
 def mostrar_dashboard(df):
-
-    aplicar_estilos()
 
     df = limpiar_datos(df.copy())
 
@@ -331,7 +261,6 @@ def mostrar_dashboard(df):
         datos["Cierre"],
         errors="coerce"
     )
-
 
     st.markdown("#### Filtros")
 
@@ -384,7 +313,6 @@ def mostrar_dashboard(df):
                 ]
             )
 
-
     if ejecutivo != "Todos":
 
         datos = datos[
@@ -430,6 +358,7 @@ def mostrar_dashboard(df):
 
     st.divider()
 
+    # Indicadores principales
 
     total = len(datos)
 
@@ -448,7 +377,6 @@ def mostrar_dashboard(df):
         * 100
     )
 
-    
     with st.container(key="indicadores_comerciales"):
 
         col1, col2, col3 = st.columns(
@@ -457,12 +385,14 @@ def mostrar_dashboard(df):
         )
 
         with col1:
+
             st.metric(
                 "Reuniones clasificadas",
                 total
             )
 
         with col2:
+
             st.metric(
                 "Tasa de cierre",
                 f"{tasa_cierre:.1f}%"
@@ -471,6 +401,7 @@ def mostrar_dashboard(df):
             )
 
         with col3:
+
             st.metric(
                 "Interés alto",
                 f"{interes_alto:.1f}%"
@@ -482,20 +413,18 @@ def mostrar_dashboard(df):
             "con resultado de venta válido."
         )
 
-
     st.divider()
-
 
     mostrar_hallazgos(datos)
 
     st.divider()
 
+    # Necesidades y objeciones
 
     col_izquierda, col_derecha = st.columns(
         2,
         gap="large"
     )
-
 
     with col_izquierda:
 
@@ -560,7 +489,6 @@ def mostrar_dashboard(df):
             fig_necesidades,
             use_container_width=True
         )
-
 
     with col_derecha:
 
@@ -647,6 +575,7 @@ def mostrar_dashboard(df):
 
     st.divider()
 
+    # Tasa de cierre por necesidad
 
     st.markdown(
         "#### Tasa de cierre por necesidad"
@@ -741,6 +670,7 @@ def mostrar_dashboard(df):
 
     st.divider()
 
+    # Tasa de cierre por objeción
 
     st.markdown(
         "#### Tasa de cierre por objeción"
@@ -760,17 +690,8 @@ def mostrar_dashboard(df):
 
     else:
 
-        colores_objeciones = {
-            "Precio": COLORES["coral"],
-            "Seguridad": COLORES["azul"],
-            "Integración": COLORES["lavanda"],
-            "Ninguna": COLORES["verde"],
-            "Otra": COLORES["gris"],
-            "No identificada": COLORES["gris"]
-        }
-
         colores_barras = [
-            colores_objeciones.get(
+            COLORES_OBJECIONES.get(
                 objecion,
                 COLORES["azul_claro"]
             )
@@ -851,6 +772,7 @@ def mostrar_dashboard(df):
 
     st.divider()
 
+    # Barreras de avance y resultados de venta
 
     st.markdown(
         "#### Barreras de avance y resultados de venta"
@@ -958,7 +880,9 @@ def mostrar_dashboard(df):
         )
 
         st.caption(
-            "Distribución de reuniones cerradas y no cerradas "
-            "según la principal barrera de avance identificada. "
-            "Se excluyen reuniones sin resultado de venta válido."
+            f"El gráfico considera {len(datos_barreras)} "
+            "reuniones con resultado de venta válido "
+            "y barrera de avance identificada. "
+            "Se excluyen las reuniones sin resultado "
+            "de venta válido."
         )

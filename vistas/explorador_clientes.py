@@ -1,9 +1,10 @@
 import pandas as pd
 import streamlit as st
+from procesamiento.limpieza_datos import limpiar_datos, formatear_fecha
+from interfaz.componentes import mostrar_tarjetas_clasificacion
 
-from limpieza_datos import limpiar_datos
 
-
+# Permite buscar clientes y consultar el detalle de sus reuniones y clasificaciones
 def mostrar_explorador(df):
 
     df = limpiar_datos(df.copy())
@@ -21,7 +22,7 @@ def mostrar_explorador(df):
         st.warning("Todavía no hay clientes clasificados.")
         return
 
-
+    # Filtra los clientes según el nombre ingresado
     busqueda = st.text_input(
         "Buscar cliente",
         placeholder="Escribe el nombre de un cliente..."
@@ -42,7 +43,7 @@ def mostrar_explorador(df):
         st.info("No se encontraron clientes.")
         return
 
-
+    # Muestra la tabla de clientes
     st.subheader("Clientes")
 
     columnas = [
@@ -56,7 +57,15 @@ def mostrar_explorador(df):
     ]
 
     st.dataframe(
-        datos[columnas],
+        datos[columnas].rename(columns={
+            "Nombre del cliente": "Cliente",
+            "Vendedor Asignado": "Ejecutivo comercial",
+            "Cierre": "Resultado de venta",
+            "necesidad_principal": "Necesidad principal",
+            "nivel_interes": "Nivel de interés",
+            "objecion_principal": "Objeción principal",
+            "barrera_avance": "Barrera de avance"
+        }),
         use_container_width=True,
         hide_index=True
     )
@@ -67,7 +76,7 @@ def mostrar_explorador(df):
 
     st.divider()
 
-
+    # Muestra la información y clasificación del cliente seleccionado
     indice = st.selectbox(
         "Selecciona un cliente para ver su detalle",
         options=datos.index.tolist(),
@@ -110,46 +119,32 @@ def mostrar_explorador(df):
 
         st.write(
             "**Fecha de reunión:**",
-            cliente["Fecha de la reunión de ventas"]
+            formatear_fecha(cliente["Fecha de la reunión de ventas"])
         )
 
     st.divider()
 
-
     st.markdown("#### Clasificación con IA")
 
-    categorias = {
-        "Necesidad principal": "necesidad_principal",
-        "Problema principal": "problema_principal",
-        "Nivel de interés": "nivel_interes",
-        "Objeción principal": "objecion_principal",
-        "Urgencia": "urgencia",
-        "Rol del interlocutor": "rol_interlocutor",
-        "Barrera para avanzar": "barrera_avance"
-    }
-
-    col1, col2 = st.columns(2)
-
-    for posicion, (nombre, columna) in enumerate(
-        categorias.items()
-    ):
-        valor = cliente[columna]
-
-        if pd.isna(valor):
-            valor = "No identificado"
-
-        with (col1 if posicion % 2 == 0 else col2):
-            st.markdown(f"**{nombre}**")
-            st.write(valor)
+    mostrar_tarjetas_clasificacion(
+        cliente,
+        prefijo="explorador"
+    )
 
     st.divider()
 
-
     st.markdown("#### Justificación de la IA")
 
-    st.write(cliente["justificacion"])
+    with st.container(border=True):
+        justificacion = cliente["justificacion"]
+
+        if pd.notna(justificacion):
+            st.write(justificacion)
+        else:
+            st.info("No hay justificación disponible.")
 
     with st.expander("Ver transcripción original"):
+
         transcripcion = cliente[
             "Transcripción de la reunión de ventas"
         ]

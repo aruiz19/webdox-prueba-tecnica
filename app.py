@@ -1,28 +1,22 @@
 import streamlit as st
 import pandas as pd
 from pathlib import Path
+from procesamiento.limpieza_datos import limpiar_datos
+from procesamiento.clasificacion import clasificar_reunion
+from vistas.dashboard import mostrar_dashboard
+from vistas.explorador_clientes import mostrar_explorador
+from interfaz.estilos import aplicar_estilos
+from interfaz.componentes import mostrar_tarjetas_clasificacion
 
-from limpieza_datos import limpiar_datos
-from clasificacion import clasificar_reunion
-from dashboard import mostrar_dashboard
-from explorador_clientes import mostrar_explorador
 
-
+# Configura la página y aplica los estilos de la aplicación
 st.set_page_config(
-    page_title="Webdox - Análisis Comercial",
+    page_title="Análisis Comercial",
     layout="wide"
 )
 
-st.markdown(
-    """
-    <style>
-    .block-container {
-        padding-top: 2rem !important;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True
-)
+aplicar_estilos()
+
 
 st.title("Análisis de reuniones comerciales")
 
@@ -30,11 +24,11 @@ st.caption(
     "Análisis de reuniones de ventas mediante inteligencia artificial."
 )
 
-
-CARPETA = Path(__file__).parent / "data_reuniones"
+# Carga los datos originales y las clasificaciones guardadas
+CARPETA = Path(__file__).resolve().parent / "data_reuniones"
 
 RUTA_ORIGINAL = CARPETA / "prueba_tecnica_csv.csv"
-RUTA_RESULTADOS = CARPETA / "reuniones_clasificadas.csv"
+RUTA_RESULTADOS = CARPETA / "reuniones_clasificadas_v2.csv"
 
 
 df = pd.read_csv(
@@ -46,6 +40,7 @@ df = pd.read_csv(
 
 df = limpiar_datos(df)
 
+
 if RUTA_RESULTADOS.exists():
 
     df_clasificado = pd.read_csv(
@@ -55,9 +50,11 @@ if RUTA_RESULTADOS.exists():
     )
 
 else:
+
     df_clasificado = None
 
 
+# Permite seleccionar las distintas secciones de la aplicación
 seccion = st.sidebar.radio(
     "Navegación",
     [
@@ -71,9 +68,11 @@ seccion = st.sidebar.radio(
 if seccion == "Dashboard comercial":
 
     if df_clasificado is not None:
+
         mostrar_dashboard(df_clasificado)
 
     else:
+
         st.info(
             "Todavía no hay reuniones clasificadas."
         )
@@ -82,12 +81,15 @@ if seccion == "Dashboard comercial":
 elif seccion == "Explorador de clientes":
 
     if df_clasificado is not None:
+
         mostrar_explorador(df_clasificado)
 
     else:
+
         st.info(
             "Todavía no hay reuniones clasificadas."
         )
+
 
 
 elif seccion == "Clasificación con IA":
@@ -95,61 +97,172 @@ elif seccion == "Clasificación con IA":
     st.header("Clasificación de reuniones con IA")
 
     st.write(
-        "Selecciona una reunión para analizar su "
-        "transcripción e identificar información comercial."
+        "Analiza una transcripción comercial para identificar "
+        "necesidades, problemas, interés y posibles barreras "
+        "para avanzar en el proceso de venta."
     )
 
-    indice = st.selectbox(
-        "Selecciona una reunión",
-        options=range(len(df)),
-        format_func=lambda i: (
-            f"{i + 1} - "
-            f"{df.iloc[i]['Nombre del cliente']}"
+    # Permite seleccionar una reunión existente o ingresar una nueva transcripción
+    origen = st.radio(
+        "Origen de la transcripción",
+        [
+            "Reunión existente",
+            "Nueva transcripción"
+        ],
+        horizontal=True
+    )
+
+    transcripcion = ""
+    identificador = ""
+
+
+    if origen == "Reunión existente":
+
+        indice = st.selectbox(
+            "Selecciona una reunión",
+            options=range(len(df)),
+            format_func=lambda i: (
+                f"{i + 1} - "
+                f"{df.iloc[i]['Nombre del cliente']}"
+            )
         )
-    )
 
-    reunion = df.iloc[indice]
+        reunion = df.iloc[indice]
 
-    st.write(
-        "**Ejecutivo comercial:**",
-        reunion["Vendedor Asignado"]
-    )
+        st.write(
+            "**Ejecutivo comercial:**",
+            reunion["Vendedor Asignado"]
+        )
 
-    transcripcion = reunion[
-        "Transcripción de la reunión de ventas"
-    ]
+        valor = reunion[
+            "Transcripción de la reunión de ventas"
+        ]
 
-    with st.expander("Ver transcripción"):
-        if pd.notna(transcripcion):
-            st.write(transcripcion)
-        else:
-            st.info(
-                "Esta reunión no tiene transcripción."
+        if pd.notna(valor):
+
+            transcripcion = str(valor)
+
+        identificador = f"reunion_{indice}"
+
+        with st.expander("Ver transcripción"):
+
+            if transcripcion.strip():
+
+                st.write(transcripcion)
+
+            else:
+
+                st.info(
+                    "Esta reunión no tiene transcripción."
+                )
+
+
+    else:
+
+        transcripcion = st.text_area(
+            "Ingresa la transcripción",
+            placeholder=(
+                "Pega aquí el texto de una reunión comercial..."
+            ),
+            height=250
+        )
+
+        identificador = "nueva_transcripcion"
+
+
+
+    if "resultado_ia" not in st.session_state:
+
+        st.session_state.resultado_ia = None
+
+    if "texto_analizado" not in st.session_state:
+
+        st.session_state.texto_analizado = None
+
+    if "identificador_analizado" not in st.session_state:
+
+        st.session_state.identificador_analizado = None
+
+
+    if st.button(
+        "Analizar reunión",
+        type="primary"
+    ):
+
+        if not transcripcion.strip():
+
+            st.warning(
+                "Ingresa o selecciona una transcripción válida."
             )
 
-    if st.button("Analizar reunión", type="primary"):
+        else:
 
-        if pd.notna(transcripcion) and str(transcripcion).strip():
-
-            with st.spinner("Analizando reunión..."):
+            with st.spinner(
+                "Analizando reunión con Gemini..."
+            ):
 
                 try:
+
                     resultado = clasificar_reunion(
-                        str(transcripcion)
+                        transcripcion
                     )
 
-                    st.success(
-                        "Clasificación completada."
+                    st.session_state.resultado_ia = resultado
+
+                    st.session_state.texto_analizado = (
+                        transcripcion
                     )
 
-                    st.json(resultado)
+                    st.session_state.identificador_analizado = (
+                        identificador
+                    )
 
                 except Exception as error:
+
+                    st.session_state.resultado_ia = None
+                    st.session_state.texto_analizado = None
+                    st.session_state.identificador_analizado = None
+
                     st.error(
-                        f"No se pudo analizar la reunión: {error}"
+                        "No fue posible clasificar la reunión. "
+                        "Inténtalo nuevamente."
                     )
 
-        else:
-            st.warning(
-                "Esta reunión no tiene transcripción."
+                    print(f"Error al clasificar reunión: {error}")
+
+
+    # Muestra los resultados de la última transcripción analizada
+    resultado = st.session_state.resultado_ia
+
+    if (
+        resultado is not None
+        and st.session_state.texto_analizado == transcripcion
+        and st.session_state.identificador_analizado == identificador
+    ):
+
+        st.divider()
+
+        st.success(
+            "Clasificación completada correctamente."
+        )
+
+        st.subheader("Resultados del análisis")
+
+        mostrar_tarjetas_clasificacion(
+            resultado,
+            prefijo="resultado_ia"
+        )
+
+
+        st.markdown(
+            "#### Justificación del análisis"
+        )
+
+        with st.container(border=True):
+
+            st.write(
+                resultado.get(
+                    "justificacion",
+                    "Sin justificación disponible."
+                )
             )
