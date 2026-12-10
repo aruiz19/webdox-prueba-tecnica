@@ -76,7 +76,7 @@ def mostrar_hallazgos(datos):
 
         with st.container(
             border=True,
-            height=250,
+            height=220,
             key="hallazgo_necesidad"
         ):
 
@@ -134,7 +134,7 @@ def mostrar_hallazgos(datos):
 
         with st.container(
             border=True,
-            height=250,
+            height=220,
             key="hallazgo_objecion"
         ):
 
@@ -202,7 +202,7 @@ def mostrar_hallazgos(datos):
 
         with st.container(
             border=True,
-            height=250,
+            height=220,
             key="hallazgo_barrera"
         ):
 
@@ -381,7 +381,7 @@ def mostrar_dashboard(df):
 
         col1, col2, col3 = st.columns(
             3,
-            gap="large"
+            gap=None
         )
 
         with col1:
